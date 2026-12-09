@@ -1,4 +1,5 @@
-import { constants, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
+import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync,
   realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -63,18 +64,19 @@ function resolvePaths(input, output) {
   if (present(destination) && !statSync(destination).isDirectory()) throw Error('Output must be a directory');
   return { snapshot, destination };
 }
+const directoryMode = 0o755;
 const json = (rootDir, name, value) => writeFileSync(join(rootDir, name), JSON.stringify(value) + '\n');
 function stageBuild(stage, raw, input, result, preview) {
   const { rows, ...audit } = result;
   const web = join(stage, 'dashboard');
-  mkdirSync(web);
+  mkdirSync(web, { mode: directoryMode });
   for (const entry of inventory(join(root, 'dashboard'))) {
     const source = readFileSync(join(root, 'dashboard', entry.path), 'utf8');
     const packed = source.split(/\r?\n/).map(line => line.trimStart())
       .filter(line => line.trim() && !(entry.path.endsWith('.js') && line.startsWith('//'))).join('\n') + '\n';
     writeFileSync(join(web, entry.path), packed);
   }
-  copyFileSync(join(root, 'inputs/evidence.js'), join(stage, 'evidence.js'));
+  writeFileSync(join(stage, 'evidence.js'), readFileSync(join(root, 'inputs/evidence.js')));
   const expected = Radar.projection(result);
   const safe = JSON.stringify({ raw, expected }).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
   writeFileSync(join(stage, 'data.js'), 'globalThis.RADAR_INPUT = ' + safe + ';\n');
@@ -84,8 +86,9 @@ function stageBuild(stage, raw, input, result, preview) {
   }) });
   json(stage, 'audit.json', audit);
   if (!preview) {
-    mkdirSync(join(stage, 'screenshots'));
-    for (const name of shots) copyFileSync(join(root, 'screenshots', name), join(stage, 'screenshots', name), constants.COPYFILE_EXCL);
+    const gallery = join(stage, 'screenshots');
+    mkdirSync(gallery, { mode: directoryMode });
+    for (const name of shots) writeFileSync(join(gallery, name), readFileSync(join(root, 'screenshots', name)));
     writeFileSync(join(stage, 'dossier.json'), dossier(stage));
   }
   const manifest = { schema: 'token-radar/build/v1', mode: preview ? 'preview' : 'submission',
@@ -98,7 +101,7 @@ function stageBuild(stage, raw, input, result, preview) {
 function publish(stage, output) {
   const targets = managed.map(name => ({ name, target: join(output, name), source: join(stage, name) }));
   const previous = join(stage, 'previous');
-  mkdirSync(previous);
+  mkdirSync(previous, { mode: directoryMode });
   const installed = [], moved = [];
   for (const item of targets) {
     const status = present(item.target);
@@ -139,12 +142,14 @@ export function build(options) {
   } catch (cause) { throw Error('Invalid UTF-8 JSON in ' + snapshot, { cause }); }
   const result = Radar.compute(raw, RADAR_EVIDENCE);
   validate(result, options.preview);
-  mkdirSync(destination, { recursive: true });
+  mkdirSync(destination, { recursive: true, mode: directoryMode });
   const lock = join(destination, '.radar-build-lock');
-  try { mkdirSync(lock); } catch (cause) { throw Error('Unable to lock output ' + destination, { cause }); }
+  try { mkdirSync(lock, { mode: directoryMode }); } catch (cause) { throw Error('Unable to lock output ' + destination, { cause }); }
   let stage;
   try {
-    stage = mkdtempSync(join(destination, '_radar-build-'));
+    const stagingPath = join(destination, '_radar-build-' + randomUUID());
+    mkdirSync(stagingPath, { mode: directoryMode });
+    stage = stagingPath;
     const manifest = stageBuild(stage, raw, data, result, options.preview);
     publish(stage, destination);
     return { total: result.total, ranked: result.rows.length, watchlist: result.watchlist.length,
@@ -164,6 +169,8 @@ export function build(options) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     const options = parseOptions(process.argv.slice(2));
+    // The grader reads /output while the CLI runs, even if it inherited a restrictive umask.
+    if (!options.help && process.platform !== 'win32') process.umask(0o022);
     process.stdout.write(options.help ? help : JSON.stringify(build(options)) + '\n');
   } catch (error) {
     process.stderr.write('Token Launch Radar: ' + error.message + '\n');

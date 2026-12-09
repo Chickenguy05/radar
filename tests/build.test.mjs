@@ -20,6 +20,45 @@ test('CLI parses both flag syntaxes, environment precedence and errors', () => {
   }
 });
 
+test('submission creates grader-readable directories under a restrictive umask', t => {
+  const work = resolve(project, '.work');
+  mkdirSync(work, { recursive: true });
+  const dir = mkdtempSync(join(work, 'build-permissions-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const out = join(dir, 'output');
+  const monitor = `
+    import assert from 'node:assert/strict';
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { sep } from 'node:path';
+    const out = process.env.MAKEFUN_OUTPUT_DIR;
+    const insideOutput = path => path === out || path.startsWith(out + sep);
+    const { mkdirSync, mkdtempSync } = fs;
+    if (process.platform !== 'win32') process.umask(0o077);
+    fs.mkdtempSync = (prefix, ...options) => {
+      assert(!insideOutput(prefix), 'mkdtemp creates a private directory in the grader output');
+      return mkdtempSync(prefix, ...options);
+    };
+    fs.mkdirSync = (path, options) => {
+      const result = mkdirSync(path, options);
+      if (insideOutput(path)) {
+        assert.equal(options?.mode, 0o755, path);
+        if (process.platform !== 'win32') {
+          assert.equal(process.umask(), 0o022, path);
+          assert.equal(fs.statSync(path).mode & 0o777, 0o755, path);
+        }
+      }
+      return result;
+    };
+    syncBuiltinESMExports();
+  `;
+  const built = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(monitor), entry], {
+    cwd: project, encoding: 'utf8', env: { ...process.env, MAKEFUN_INPUT_DIR: sealed, MAKEFUN_OUTPUT_DIR: out },
+  });
+  assert.equal(built.status, 0, built.stderr || built.error?.message);
+  assert.equal(checkOutput(out, true).totals.ranked, 176);
+});
+
 test('CLI builds staged output, recovers from failure and protects underlying paths', t => {
   const work = resolve(project, '.work');
   mkdirSync(work, { recursive: true });
