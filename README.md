@@ -1,5 +1,9 @@
 # Token Launch Radar Rebuild
 
+[![make.fun Token Launch Radar](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01)
+[![Competition rank](https://make.fun/badge/token-radar-01/Chickenguy05/radar/rank.svg)](https://make.fun/bounty/token-radar-01)
+[![Competition reward](https://make.fun/badge/token-radar-01/Chickenguy05/radar/reward.svg)](https://make.fun/bounty/token-radar-01)
+
 Offline dashboard for the sealed DefiLlama snapshot dated 2026-11-14. The CLI computes eligibility, valuation, research plans, and participation costs from the supplied records. Rankings express conditional valuation if a distinct token is issued. Scenario proceeds are editable assumptions.
 
 ## Run on Windows
