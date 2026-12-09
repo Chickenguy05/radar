@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "node main.ts",
-    "test": "node --test",
+    "test": "node --test tests/radar.test.mjs tests/build.test.mjs",
     "verify:artifacts": "node scripts/check.mjs"
   }
 }
