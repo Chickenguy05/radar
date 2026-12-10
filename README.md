@@ -38,6 +38,8 @@ Captured directly in offline Chrome at 1440 × 900 after this revision. Source: 
 ![Protocol detail with valuation and public research plan](screenshots/2-detail.png)
 ![Filtered protocols under the review budget and rank spread limits](screenshots/3-filtered.png)
 
+![Steakhouse Prime Instant USDC research plan and evidence](screenshots/4-steakhouse-evidence.png)
+
 ```powershell
 node main.ts --input .work/token-radar-01-kit/input --output .work/preview --preview
 node scripts/browser-check.mjs .work/preview --capture

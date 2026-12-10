@@ -120,6 +120,17 @@ try {
   await hit('details summary');
   if (capture) await screenshot('2-detail.png');
 
+  await route('detail/steakhouse-financial', '.plan');
+  await waitFor('document.querySelector("h1")?.textContent.includes("Steakhouse")');
+  await hit('details summary');
+  assert.match(await content('details'), /\/prime-instant/);
+  assert.match(await content('.plan'), /Prime Instant USDC vault/);
+  assert.match(await content('.plan'), /Ethereum/);
+  if (capture) {
+    await evaluate('document.querySelector(".plan").scrollIntoView()');
+    await screenshot('4-steakhouse-evidence.png');
+  }
+
   await route('board', '#q');
   await evaluate('window.scrollTo(0,0)');
   await hit('[data-filter=below]');
